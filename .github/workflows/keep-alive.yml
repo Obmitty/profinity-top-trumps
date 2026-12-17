@@ -10,7 +10,7 @@ jobs:
     steps:
       - name: Ping the database
         run: |
-          curl -fsS "https://rygahvmlemxxqegngoyh.supabase.co/rest/v1/tt_pages?select=name&limit=1" \
-            -H "apikey: sb_publishable_sN-oEyA0JMmgs2_O9eRzQg_lbSHdgBL" -o /dev/null -w "%{http_code}\n" || true
+          curl -fsS -X POST "https://rygahvmlemxxqegngoyh.supabase.co/rest/v1/rpc/tt_ping" \
+            -H "apikey: sb_publishable_sN-oEyA0JMmgs2_O9eRzQg_lbSHdgBL" -H "Content-Type: application/json" -d "{}" -w "\n"
           curl -fsS "https://rygahvmlemxxqegngoyh.supabase.co/auth/v1/health" \
             -H "apikey: sb_publishable_sN-oEyA0JMmgs2_O9eRzQg_lbSHdgBL" -w "\n"
