@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profinity Top Trumps</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Archivo:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--paper:#e9edf2;--panel:#fff;--ink:#15152c;--mute:#5b5f77;--acq:#e4572e;--ok:#0e9a8c;--gold:#f2b01e;--blue:#2c6be0;--disp:"Bangers",Impact,sans-serif;--body:"Archivo",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--paper);color:var(--ink);font:500 16px/1.45 var(--body);background-image:radial-gradient(circle,rgba(21,21,44,.09) 1.1px,transparent 1.3px);background-size:11px 11px}
+[hidden]{display:none!important}
+.top{background:var(--ink);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px}
+.top b{font:400 28px/1 var(--disp);letter-spacing:.04em;color:var(--gold)}.top .sp{flex:1}.top small{color:#c8cbe0}
+.wrap{max-width:980px;margin:0 auto;padding:28px 18px}
+.box{background:var(--panel);border:4px solid var(--ink);border-radius:18px;box-shadow:6px 6px 0 var(--ink);padding:26px;max-width:460px;margin:40px auto}
+h1{font:400 40px/1 var(--disp);letter-spacing:.03em;margin:0 0 10px}
+p{margin:0 0 14px}.mute{color:var(--mute);font-size:14.5px}
+input{width:100%;font:inherit;border:3px solid var(--ink);border-radius:10px;padding:10px 12px;margin:6px 0 14px}
+button,.btn{font:700 15px var(--body);border:3px solid var(--ink);background:var(--gold);border-radius:10px;padding:9px 16px;box-shadow:3px 3px 0 var(--ink);cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
+button.ghost{background:#fff;font-size:13px;padding:5px 10px;box-shadow:2px 2px 0 var(--ink);border-width:2px}
+.msg{font-weight:700;margin-top:10px}.msg.bad{color:var(--acq)}.msg.good{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:16px}
+.tile{display:block;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink);padding:14px;color:var(--ink);text-decoration:none}
+.tile:hover{background:#fff7dc}.tile b{display:block;font:400 26px/1 var(--disp);letter-spacing:.03em}.tile span{font-size:13px;color:var(--mute)}
+.tile.mine{background:var(--gold)}.tile.master{background:var(--ink);color:#fff}.tile.master span{color:#c8cbe0}
+h2{font:400 26px/1 var(--disp);letter-spacing:.03em;margin:26px 0 0}
+</style>
+</head>
+<body>
+<header class="top"><b>Profinity Top Trumps</b><span class="sp"></span><small id="who"></small><button class="ghost" id="out" hidden>Sign out</button></header>
+<main class="wrap">
+ <section class="box" id="login" hidden>
+  <h1>Sign in</h1>
+  <p>Enter your work email. We'll send you a link: click it and you're in. No password needed, and you'll stay signed in on this device.</p>
+  <form id="f"><label for="em" class="mute">Work email</label><input id="em" type="email" autocomplete="email" required placeholder="name@drtimpearce.com"><button type="submit" id="go">Email me a sign-in link</button></form>
+  <div class="msg" id="lmsg" role="status"></div>
+ </section>
+ <section id="home" hidden>
+  <h1>The team</h1><p class="mute">Your card is in gold. You can read everyone's card and edit your own.</p>
+  <div class="grid" id="tiles"></div>
+ </section>
+ <div class="box" id="wait"><p>Opening…</p></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+(async function(){
+ const C=window.TT_CONFIG,$=id=>document.getElementById(id);
+ const ok=e=>{e=(e||'').toLowerCase().trim();return e.endsWith(C.domain)||C.extra.includes(e)};
+ const show=id=>['login','home','wait'].forEach(x=>$(x).hidden=x!==id);
+ if(!window.supabase||/PASTE_/.test(C.url)){show('wait');$('wait').innerHTML='<p>This site isn’t connected to Supabase yet. Fill in config.js.</p>';return}
+ const sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
+ const page=new URLSearchParams(location.search).get('p');
+ const session=(await sb.auth.getSession()).data.session;
+ if(location.hash.includes('access_token'))history.replaceState(null,'',location.pathname+location.search);
+ if(location.hash.includes('error_description')){show('login');$('lmsg').className='msg bad';$('lmsg').textContent='That link has expired or was already used. Ask for a new one.';history.replaceState(null,'',location.pathname+location.search)}
+ if(!session){
+  if(!location.hash.includes('error'))show('login');
+  $('f').addEventListener('submit',async e=>{e.preventDefault();const em=$('em').value.trim().toLowerCase(),m=$('lmsg');
+   if(!ok(em)){m.className='msg bad';m.textContent='Use your Profinity work email.';return}
+   $('go').disabled=true;m.className='msg';m.textContent='Sending…';
+   const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname+location.search}});
+   $('go').disabled=false;
+   if(error){m.className='msg bad';m.textContent=/rate|seconds/i.test(error.message)?'Too many links asked for. Wait a minute and try again.':'Couldn’t send the link: '+error.message}
+   else{m.className='msg good';m.textContent='Check your inbox for the link. It can take a minute.'}});
+  return}
+ const me=(session.user.email||'').toLowerCase();
+ $('who').textContent=me;$('out').hidden=false;$('out').onclick=async()=>{await sb.auth.signOut();location.href=location.pathname};
+ if(!ok(me)){show('wait');$('wait').innerHTML='<p>This site is for the Profinity team only.</p>';return}
+ if(page){
+  const {data,error}=await sb.from('tt_pages').select('html,scope,title').eq('name',page).maybeSingle();
+  if(error||!data){show('wait');$('wait').innerHTML='<p>That card couldn’t be found. <a href="./">Back to all cards</a></p>';return}
+  window.TT_SCOPE=data.scope;window.TT_SB=sb;
+  await new Promise((res,rej)=>{const s=document.createElement('script');s.src='tt-db.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+  const nd=new DOMParser().parseFromString(data.html,'text/html');
+  const root=document.importNode(nd.documentElement,true);
+  const scripts=[...root.querySelectorAll('script')];
+  document.replaceChild(root,document.documentElement);
+  document.title=nd.title||data.title;
+  for(const old of scripts){const s=document.createElement('script');for(const at of old.attributes)s.setAttribute(at.name,at.value);
+   if(old.src)await new Promise(r=>{s.onload=s.onerror=r;old.replaceWith(s)});else{s.textContent=old.textContent;old.replaceWith(s)}}
+  const h=document.createElement('a');h.href='./';h.textContent='← All cards';
+  h.style.cssText='position:fixed;left:12px;bottom:12px;z-index:50;background:#15152c;color:#fff;font:700 13px system-ui,sans-serif;padding:8px 12px;border-radius:999px;text-decoration:none;box-shadow:2px 2px 0 rgba(0,0,0,.3)';
+  document.body.appendChild(h);return}
+ const [pg,own]=await Promise.all([sb.from('tt_pages').select('name,title,role,scope,sort').order('sort'),sb.from('tt_owners').select('scope').eq('email',me)]);
+ if(pg.error){show('wait');$('wait').innerHTML='<p>Couldn’t load the cards: '+String(pg.error.message).replace(/[<&]/g,'')+'</p>';return}
+ const mine=new Set((own.data||[]).map(r=>r.scope));
+ const t=$('tiles');t.textContent='';
+ pg.data.sort((a,b)=>(mine.has(b.scope)-mine.has(a.scope))||(a.sort-b.sort)).forEach(r=>{
+  const a=document.createElement('a');a.className='tile'+(mine.has(r.scope)?' mine':'')+(r.scope==='master'?' master':'');a.href='?p='+encodeURIComponent(r.name);
+  const b=document.createElement('b');b.textContent=r.title;const s=document.createElement('span');s.textContent=r.role||'';a.append(b,s);t.appendChild(a)});
+ show('home');
+})();
+</script>
+</body>
+</html>
